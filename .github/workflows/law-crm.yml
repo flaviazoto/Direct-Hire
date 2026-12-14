@@ -1,0 +1,44 @@
+# Law Office CRM (law-crm/): API tests against Postgres, then type-check and build the web app.
+name: Law CRM
+
+on:
+  push:
+    branches: [main]
+    paths: ["law-crm/**", ".github/workflows/law-crm.yml"]
+  pull_request:
+    paths: ["law-crm/**", ".github/workflows/law-crm.yml"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: lawcrm
+          POSTGRES_PASSWORD: lawcrm_ci
+          POSTGRES_DB: lawcrm_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U lawcrm -d lawcrm_test"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    defaults:
+      run:
+        working-directory: law-crm
+    env:
+      TEST_DATABASE_URL: postgresql://lawcrm:lawcrm_ci@localhost:5432/lawcrm_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: law-crm/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+        working-directory: law-crm/api
+      - run: npm run typecheck --workspace=api
+      - run: npm test --workspace=api
+      - run: npm run typecheck --workspace=web
+      - run: npm run build --workspace=web

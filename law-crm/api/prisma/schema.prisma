@@ -1,0 +1,238 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  LAWYER
+  STAFF
+}
+
+model User {
+  id           String     @id @default(cuid())
+  name         String
+  email        String     @unique
+  passwordHash String
+  role         Role       @default(STAFF)
+  active       Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  documents    Document[]
+}
+
+enum ClientType {
+  PERSON
+  COMPANY
+}
+
+model Client {
+  id            String         @id @default(cuid())
+  type          ClientType     @default(PERSON)
+  name          String
+  email         String?
+  phone         String?
+  taxId         String?
+  address       String?
+  notes         String?
+  archived      Boolean        @default(false)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  documents     Document[]
+  feeAgreements FeeAgreement[]
+  invoices      Invoice[]
+}
+
+model Template {
+  id          String     @id @default(cuid())
+  name        String
+  description String?
+  body        String
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  documents   Document[]
+}
+
+enum DocumentStatus {
+  DRAFT
+  SENT
+  COMPLETED
+  DECLINED
+  VOIDED
+  EXPIRED
+}
+
+enum SigningOrder {
+  PARALLEL
+  SEQUENTIAL
+}
+
+model Document {
+  id             String         @id @default(cuid())
+  title          String
+  verifyCode     String         @unique
+  status         DocumentStatus @default(DRAFT)
+  signingOrder   SigningOrder   @default(PARALLEL)
+  message        String?
+  clientId       String?
+  client         Client?        @relation(fields: [clientId], references: [id])
+  templateId     String?
+  template       Template?      @relation(fields: [templateId], references: [id])
+  feeAgreementId String?        @unique
+  feeAgreement   FeeAgreement?  @relation(fields: [feeAgreementId], references: [id])
+  createdById    String
+  createdBy      User           @relation(fields: [createdById], references: [id])
+  originalFile   String
+  originalSha256 String
+  pageCount      Int
+  signedFile     String?
+  signedSha256   String?
+  sentAt         DateTime?
+  expiresAt      DateTime?
+  completedAt    DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  signers        Signer[]
+  events         AuditEvent[]
+
+  @@index([status])
+  @@index([clientId])
+}
+
+enum SignerStatus {
+  WAITING
+  PENDING
+  VIEWED
+  SIGNED
+  DECLINED
+}
+
+enum SignatureKind {
+  DRAWN
+  TYPED
+}
+
+model Signer {
+  id             String         @id @default(cuid())
+  documentId     String
+  document       Document       @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  name           String
+  email          String
+  role           String?
+  position       Int
+  status         SignerStatus   @default(WAITING)
+  linkNonce      String?
+  signatureKind  SignatureKind?
+  signaturePng   Bytes?
+  signedName     String?
+  signedAt       DateTime?
+  signedIp       String?
+  signedAgent    String?
+  declineReason  String?
+  lastNotifiedAt DateTime?
+  createdAt      DateTime       @default(now())
+  events         AuditEvent[]
+
+  @@index([documentId])
+}
+
+model AuditEvent {
+  id         String   @id @default(cuid())
+  documentId String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  signerId   String?
+  signer     Signer?  @relation(fields: [signerId], references: [id], onDelete: SetNull)
+  type       String
+  detail     String?
+  ip         String?
+  userAgent  String?
+  at         DateTime @default(now())
+
+  @@index([documentId, at])
+}
+
+enum FeeType {
+  FIXED
+  HOURLY
+  CONTINGENCY
+  RETAINER
+}
+
+enum FeeAgreementStatus {
+  DRAFT
+  AWAITING_SIGNATURE
+  ACTIVE
+  ENDED
+}
+
+model FeeAgreement {
+  id          String             @id @default(cuid())
+  clientId    String
+  client      Client             @relation(fields: [clientId], references: [id])
+  title       String
+  type        FeeType
+  amountCents Int?
+  percentage  Float?
+  hourlyCents Int?
+  notes       String?
+  status      FeeAgreementStatus @default(DRAFT)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  document    Document?
+  invoices    Invoice[]
+
+  @@index([clientId])
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PAID
+  VOID
+}
+
+model Invoice {
+  id             String        @id @default(cuid())
+  number         Int           @unique @default(autoincrement())
+  verifyCode     String        @unique
+  clientId       String
+  client         Client        @relation(fields: [clientId], references: [id])
+  feeAgreementId String?
+  feeAgreement   FeeAgreement? @relation(fields: [feeAgreementId], references: [id])
+  status         InvoiceStatus @default(DRAFT)
+  issueDate      DateTime      @default(now())
+  dueDate        DateTime
+  notes          String?
+  totalCents     Int
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  items          InvoiceItem[]
+  payments       Payment[]
+
+  @@index([clientId])
+  @@index([status])
+}
+
+model InvoiceItem {
+  id          String  @id @default(cuid())
+  invoiceId   String
+  invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  description String
+  quantity    Float
+  unitCents   Int
+  position    Int
+}
+
+model Payment {
+  id          String   @id @default(cuid())
+  invoiceId   String
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amountCents Int
+  paidAt      DateTime
+  method      String?
+  note        String?
+  createdAt   DateTime @default(now())
+}
