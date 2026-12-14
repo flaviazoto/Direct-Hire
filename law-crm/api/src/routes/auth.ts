@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import prisma from "../lib/prisma";
+import { config } from "../lib/config";
 import { clearSession, issueSession, requireAuth, requireRole } from "../lib/auth";
 import { h, HttpError } from "../lib/http";
 
@@ -23,7 +24,7 @@ r.post("/auth/logout", (_req, res) => {
   res.json({ ok: true });
 });
 
-r.get("/auth/me", requireAuth, (req, res) => res.json({ user: req.user }));
+r.get("/auth/me", requireAuth, (req, res) => res.json({ user: { ...req.user, office: config.officeName, currency: config.currency } }));
 
 const userBody = z.object({
   name: z.string().trim().min(1).max(120),

@@ -104,10 +104,15 @@ export function placeholdersIn(body: string): string[] {
   return [...new Set([...body.matchAll(PLACEHOLDER)].map((m) => m[1]))];
 }
 
-export function fillTemplate(body: string, values: Record<string, string>): { text: string; missing: string[] } {
+export function fillTemplate(
+  body: string,
+  values: Record<string, string>,
+  mayBeBlank: (key: string) => boolean = () => false,
+): { text: string; missing: string[] } {
   const missing = new Set<string>();
   const text = body.replace(PLACEHOLDER, (_m, key: string) => {
     const v = values[key];
+    if (v === "" && mayBeBlank(key)) return "";
     if (v === undefined || v === "") {
       missing.add(key);
       return "________";

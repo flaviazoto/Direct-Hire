@@ -13,6 +13,7 @@ export const BUILT_IN_FIELDS = [
   { key: "today", label: "Today's date" },
   { key: "fee.title", label: "Fee agreement title" },
   { key: "fee.type", label: "Fee type" },
+  { key: "fee.terms", label: "Fee terms in words" },
   { key: "fee.amount", label: "Fixed / retainer amount" },
   { key: "fee.hourly", label: "Hourly rate" },
   { key: "fee.percentage", label: "Contingency percentage" },
@@ -42,7 +43,15 @@ export function builtInValues(client: Client | null, fee: FeeAgreement | null): 
     });
   }
   if (fee) {
+    const m = (c: number | null) => (c != null ? formatMoney(c, config.currency) : "");
+    const terms = {
+      FIXED: `a fixed fee of ${m(fee.amountCents)}`,
+      RETAINER: `a retainer of ${m(fee.amountCents)}`,
+      HOURLY: `${m(fee.hourlyCents)} per hour${fee.amountCents ? `, with an advance of ${m(fee.amountCents)}` : ""}`,
+      CONTINGENCY: `${fee.percentage ?? 0}% of the amount recovered${fee.amountCents ? `, plus ${m(fee.amountCents)} upfront` : ""}`,
+    }[fee.type];
     Object.assign(v, {
+      "fee.terms": terms,
       "fee.title": fee.title,
       "fee.type": FEE_TYPE[fee.type],
       "fee.amount": fee.amountCents != null ? formatMoney(fee.amountCents, config.currency) : "",
@@ -53,3 +62,6 @@ export function builtInValues(client: Client | null, fee: FeeAgreement | null): 
   }
   return v;
 }
+
+/** Fee fields that do not apply to the chosen fee type may stay blank. */
+export const isOptionalWhenLinked = (key: string) => key.startsWith("fee.");

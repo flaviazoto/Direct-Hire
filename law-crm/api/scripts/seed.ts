@@ -14,8 +14,7 @@ This agreement is made on {{today}} between {{office.name}} ("the Firm") and {{c
 The Firm will represent the Client in: {{scope}}.
 
 ## 2. Fees
-Fee type: {{fee.type}}.
-Amount: {{fee.amount}}  Hourly rate: {{fee.hourly}}  Contingency: {{fee.percentage}}
+For these services the Client will pay the Firm {{fee.terms}}.
 {{fee.notes}}
 
 ## 3. Expenses

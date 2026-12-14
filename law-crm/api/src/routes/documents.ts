@@ -5,7 +5,7 @@ import { z } from "zod";
 import prisma from "../lib/prisma";
 import { badRequest, clientIp, h, HttpError, notFound } from "../lib/http";
 import { fillTemplate, textToPdf } from "../lib/pdf";
-import { builtInValues } from "../lib/fields";
+import { builtInValues, isOptionalWhenLinked } from "../lib/fields";
 import { readFile, saveFile, sha256 } from "../lib/storage";
 import { newVerifyCode } from "../lib/codes";
 import { finalize, logEvent, remind, sendForSignature, signingLink, voidDocument } from "../lib/signing";
@@ -97,7 +97,7 @@ r.post("/documents/from-template", h(async (req, res) => {
   }
 
   const custom = Object.fromEntries(Object.entries(b.values).filter(([k]) => !k.includes(".") && k !== "today"));
-  const { text, missing } = fillTemplate(template.body, { ...builtInValues(client, fee), ...custom });
+  const { text, missing } = fillTemplate(template.body, { ...builtInValues(client, fee), ...custom }, (k) => !!fee && isOptionalWhenLinked(k));
   if (missing.length && !b.allowBlanks) {
     return res.status(422).json({ error: `Some fields are empty: ${missing.join(", ")}`, missing });
   }

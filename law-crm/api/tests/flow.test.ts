@@ -88,7 +88,7 @@ let signedPdf: Buffer;
 test("template + fee agreement → draft document", async () => {
   clientId = (await call("POST", "/clients", { name: "João Müller", email: "joao@client.test", taxId: "123.456.789-00", address: "1 Main St" })).data.client.id;
   feeId = (await call("POST", "/fee-agreements", { clientId, title: "Divorce case", type: "FIXED", amountCents: 500000 })).data.feeAgreement.id;
-  const tpl = (await call("POST", "/templates", { name: "Fee", body: "# Agreement\nClient {{client.name}} pays {{fee.amount}} for {{scope}}." })).data.template;
+  const tpl = (await call("POST", "/templates", { name: "Fee", body: "# Agreement\nClient {{client.name}} pays {{fee.terms}} for {{scope}}. Hourly: {{fee.hourly}}" })).data.template;
   const fields = (await call("GET", `/templates/${tpl.id}`)).data;
   assert.deepEqual(fields.customFields, ["scope"]);
 
@@ -102,6 +102,7 @@ test("template + fee agreement → draft document", async () => {
   verifyCode = r.data.document.verifyCode;
   assert.match(verifyCode, /^[2-9A-Z]{5}-[2-9A-Z]{5}-[2-9A-Z]{5}$/);
   assert.equal(r.data.document.clientId, clientId);
+  assert.ok(r.data.document.pageCount >= 1, "fee fields that do not apply (hourly on a fixed fee) may be blank");
 });
 
 test("sequential signing, signed PDF, completion emails", async () => {
